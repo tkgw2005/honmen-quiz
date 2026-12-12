@@ -1,0 +1,128 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>本免学科 〇✕練習</title>
+<style>
+:root{--bg:#fafaf8;--card:#fff;--tx:#1f1f1f;--sub:#666;--line:#e3e3df;--ok:#1d7a4f;--ng:#b3261e;--acc:#2a5db0;--soft:#f0f0ec}
+@media (prefers-color-scheme:dark){:root{--bg:#161616;--card:#1f1f1f;--tx:#ececec;--sub:#a0a0a0;--line:#333;--ok:#5cc28e;--ng:#f08a80;--acc:#7fa8ef;--soft:#2a2a2a}}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--tx);font-family:-apple-system,BlinkMacSystemFont,"Hiragino Sans","Noto Sans JP",sans-serif;line-height:1.7}
+main{max-width:640px;margin:0 auto;padding:16px}
+h1{font-size:20px;font-weight:600;margin:4px 0 2px}
+.sub{color:var(--sub);font-size:13px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:16px;margin:12px 0}
+button{font:inherit;color:var(--tx);background:var(--card);border:1px solid var(--line);border-radius:10px;padding:10px 14px;cursor:pointer}
+button.pri{background:var(--tx);color:var(--bg);border-color:var(--tx)}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:8px}
+.ox{display:flex;gap:12px;margin-top:14px}
+.ox button{flex:1;font-size:28px;height:64px}
+.q{font-size:18px;margin:6px 0 0}
+.meta{display:flex;justify-content:space-between;font-size:13px;color:var(--sub)}
+.tag{background:var(--soft);padding:1px 8px;border-radius:6px}
+.fb{margin-top:14px;font-size:15px}
+.ok{color:var(--ok);font-weight:600}.ng{color:var(--ng);font-weight:600}
+.src{margin-top:8px;font-size:13px;color:var(--sub);border-left:3px solid var(--line);padding-left:10px}
+.big{font-size:28px;font-weight:600}
+.row{display:flex;gap:8px;flex-wrap:wrap;margin-top:12px}
+.scene{background:var(--soft);border-radius:8px;padding:10px 12px;margin:8px 0}
+.sublist button{font-size:18px;width:56px;height:44px;padding:0}
+.subq{display:flex;align-items:center;gap:8px;margin:8px 0}
+.subq span{flex:1}
+table{width:100%;border-collapse:collapse;font-size:14px}td{border-bottom:1px solid var(--line);padding:6px 4px}
+a{color:var(--acc)}
+</style>
+</head>
+<body>
+<main id="app"><p class="sub">読み込み中…</p></main>
+<script>
+const KEY='honmen-v1';
+let Q=[],META={},S=load();
+function load(){try{return JSON.parse(localStorage.getItem(KEY))||{wrong:{},hist:[]}}catch(e){return{wrong:{},hist:[]}}}
+function save(){try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}}
+const $=s=>document.querySelector(s);
+const esc=s=>String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+const shuffle=a=>{a=a.slice();for(let i=a.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[a[i],a[j]]=[a[j],a[i]]}return a};
+const app=()=>$('#app');
+let run=null,timer=null;
+
+fetch('questions.json?'+Date.now()).then(r=>r.json()).then(d=>{Q=d.questions;META=d.meta;home()}).catch(()=>{app().innerHTML='<p>問題を読み込めませんでした。通信を確かめて再読み込みしてください。</p>'});
+
+function cats(){const m={};Q.forEach(q=>{m[q.grp]=(m[q.grp]||0)+1});return m}
+function home(){
+  clearInterval(timer);
+  const w=Object.keys(S.wrong).filter(id=>Q.some(q=>q.id===id));
+  const last=S.hist.slice(-5).reverse();
+  let h=`<h1>本免学科 〇✕練習</h1><div class="sub">全${Q.length}問・すべて${esc(META.source||'')}で裏取り済み</div>`;
+  h+=`<div class="card"><div class="grid">
+    <button class="pri" onclick="startMock()">模擬試験（本番形式）</button>
+    <button onclick="start(shuffle(Q),'ランダム全問')">全問ランダム</button>
+    <button onclick="start(shuffle(Q.filter(q=>S.wrong[q.id])),'まちがえた問題')" ${w.length?'':'disabled'}>まちがえた問題（${w.length}）</button>
+  </div></div>`;
+  h+=`<div class="card"><div class="sub" style="margin-bottom:8px">分野別</div><div class="grid">`;
+  for(const [c,n] of Object.entries(cats()))h+=`<button onclick="startCat('${esc(c)}')">${esc(c)}（${n}）</button>`;
+  h+=`</div></div>`;
+  if(last.length){h+=`<div class="card"><div class="sub">最近の結果</div><table>`;last.forEach(r=>{h+=`<tr><td>${esc(r.d)}</td><td>${esc(r.mode)}</td><td style="text-align:right">${r.pct}%</td></tr>`});h+=`</table></div>`}
+  h+=`<p class="sub">記録はこの端末のブラウザだけに保存されます。<a href="#" onclick="if(confirm('記録を消しますか？')){S={wrong:{},hist:[]};save();home()}return false">記録を消す</a>　更新：${esc(META.built||'')}</p>`;
+  app().innerHTML=h;
+}
+function startCat(c){start(shuffle(Q.filter(q=>q.grp===c)),c)}
+function start(list,mode,mock){if(!list.length)return;run={list,mode,i:0,pts:0,max:0,wrongs:[],mock:!!mock,answered:false};show()}
+function startMock(){
+  const tf=shuffle(Q.filter(q=>q.type==='tf')).slice(0,90),kk=shuffle(Q.filter(q=>q.type==='kiken')).slice(0,5);
+  start(shuffle(tf).concat(kk),'模擬試験',true);
+  run.end=Date.now()+50*60*1000;
+  timer=setInterval(()=>{const t=$('#tm');if(!t)return;const s=Math.max(0,Math.round((run.end-Date.now())/1000));t.textContent=Math.floor(s/60)+':'+String(s%60).padStart(2,'0');if(s<=0){clearInterval(timer);finish()}},1000);
+}
+function show(){
+  const q=run.list[run.i];run.answered=false;run.sub=[null,null,null];
+  let h=`<div class="meta"><span>${run.i+1} / ${run.list.length}</span><span class="tag">${esc(q.cat)}</span><span id="pt">${run.mock?'残り <b id="tm">50:00</b>':'正解 '+run.pts}</span></div><div class="card">`;
+  if(q.type==='kiken'){
+    h+=`<div class="sub">危険予測（2点・3つすべて正解で得点）</div><div class="scene">${esc(q.scene)}</div><div class="sub">次のことに注意して運転しますか。</div>`;
+    q.subs.forEach((s,k)=>{h+=`<div class="subq sublist"><span>(${k+1}) ${esc(s.q)}</span><button id="s${k}o" onclick="pick(${k},true)">〇</button><button id="s${k}x" onclick="pick(${k},false)">✕</button></div>`});
+    h+=`<div class="row"><button class="pri" onclick="answerK()">答え合わせ</button></div><div id="err" class="ng" style="font-size:13px"></div>`;
+  }else{
+    h+=`<p class="q">${esc(q.q)}</p><div class="ox"><button onclick="answer(true)" aria-label="正しい">〇</button><button onclick="answer(false)" aria-label="誤り">✕</button></div>`;
+  }
+  h+=`<div id="fb" class="fb"></div><div class="row" style="justify-content:space-between"><button onclick="if(confirm('中断してトップに戻りますか？'))home()">やめる</button><button id="nx" class="pri" style="visibility:hidden" onclick="next()">次へ</button></div></div>`;
+  app().innerHTML=h;window.scrollTo(0,0);
+}
+function srcBox(it,q){return `<div class="src">出典：教則 ${esc(q.src)}<br>「${esc(it.quote)}」</div>`}
+function answer(v){
+  if(run.answered)return;run.answered=true;const q=run.list[run.i],c=v===q.a;run.max+=1;
+  if(c){run.pts+=1;if(S.wrong[q.id]){S.wrong[q.id]--;if(S.wrong[q.id]<=0)delete S.wrong[q.id]}}else{run.wrongs.push(q.id);S.wrong[q.id]=2}
+  save();
+  if(run.mock){next();return}
+  upd();
+  $('#fb').innerHTML=`<div class="${c?'ok':'ng'}">${c?'正解':'不正解'}　答え：${q.a?'〇':'✕'}</div><div>${esc(q.exp)}</div>${srcBox(q,q)}`;
+  $('#nx').style.visibility='visible';document.querySelectorAll('.ox button').forEach(b=>b.disabled=true);
+}
+function pick(k,v){if(run.answered)return;run.sub[k]=v;$('#s'+k+'o').className=v?'pri':'';$('#s'+k+'x').className=v?'':'pri';$('#err').textContent=''}
+function answerK(){
+  if(run.answered)return;if(run.sub.some(x=>x===null)){$('#err').textContent='3つとも選んでから答え合わせしてください';return}
+  run.answered=true;const q=run.list[run.i],res=q.subs.map((s,k)=>run.sub[k]===s.a),c=res.every(Boolean);run.max+=2;
+  if(c){run.pts+=2;if(S.wrong[q.id]){S.wrong[q.id]--;if(S.wrong[q.id]<=0)delete S.wrong[q.id]}}else{run.wrongs.push(q.id);S.wrong[q.id]=2}
+  save();
+  if(run.mock){next();return}
+  upd();
+  let h=`<div class="${c?'ok':'ng'}">${c?'正解（2点）':'不正解（0点）'}</div>`;
+  q.subs.forEach((s,k)=>{h+=`<div style="margin-top:8px"><span class="${res[k]?'ok':'ng'}">(${k+1}) 答え：${s.a?'〇':'✕'}</span>　${esc(s.exp)}</div>${srcBox(s,q)}`});
+  $('#fb').innerHTML=h;$('#nx').style.visibility='visible';
+}
+function upd(){if(!run.mock&&$('#pt'))$('#pt').textContent='正解 '+run.pts}
+function next(){if(run.i+1<run.list.length){run.i++;show()}else finish()}
+function finish(){
+  clearInterval(timer);const pct=run.max?Math.round(run.pts/run.max*100):0;
+  const d=new Date(),ds=(d.getMonth()+1)+'/'+d.getDate()+' '+d.getHours()+':'+String(d.getMinutes()).padStart(2,'0');
+  S.hist.push({d:ds,mode:run.mode,pct});S.hist=S.hist.slice(-50);save();
+  let h=`<div class="card"><div class="sub">${esc(run.mode)}の結果${run.mock?'（本番の合格は90点以上）':''}</div><div class="big">${run.pts} / ${run.max}点（${pct}%）</div>`;
+  if(run.mock)h+=`<div class="${pct>=90?'ok':'ng'}">${pct>=90?'合格ライン':'不合格ライン'}</div>`;
+  h+=`<div class="row"><button class="pri" onclick="home()">トップへ</button>${run.wrongs.length?'<button onclick="retry()">まちがえた'+run.wrongs.length+'問を解き直す</button>':''}</div></div>`;
+  if(run.mock&&run.wrongs.length){h+=`<div class="card"><div class="sub">まちがえた問題</div>`;run.wrongs.forEach(id=>{const q=Q.find(x=>x.id===id);if(q.type==='kiken'){h+=`<p><b>危険予測</b>：${esc(q.scene)}</p>`;q.subs.forEach((s,k)=>{h+=`<p>(${k+1}) ${esc(s.q)} → <b>${s.a?'〇':'✕'}</b><br><span class="sub">${esc(s.exp)}</span></p>`})}else{h+=`<p>${esc(q.q)} → <b>${q.a?'〇':'✕'}</b><br><span class="sub">${esc(q.exp)}</span></p>${srcBox(q,q)}`}});h+=`</div>`}
+  app().innerHTML=h;window.scrollTo(0,0);
+}
+function retry(){const ids=run.wrongs.slice();start(shuffle(Q.filter(q=>ids.includes(q.id))),'解き直し')}
+</script>
+</body>
+</html>
