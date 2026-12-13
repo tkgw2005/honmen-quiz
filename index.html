@@ -93,7 +93,7 @@ function show(){
   h+=`<div id="fb" class="fb"></div><div class="row" style="justify-content:space-between"><button onclick="if(confirm('中断してトップに戻りますか？'))home()">やめる</button><button id="nx" class="pri" style="visibility:hidden" onclick="next()">次へ</button></div></div>`;
   app().innerHTML=h;window.scrollTo(0,0);
 }
-function srcBox(it,q){return `<div class="src">出典：教則 ${esc(q.src)}<br>「${esc(it.quote)}」</div>`}
+function srcBox(it,q){return `<div class="src">出典：${q.doc?"":"教則 "}${esc(q.src)}<br>「${esc(it.quote)}」</div>`}
 function answer(v){
   if(run.answered)return;run.answered=true;const q=run.list[run.i],c=v===q.a;run.max+=1;
   if(c){run.pts+=1;if(S.wrong[q.id]){S.wrong[q.id]--;if(S.wrong[q.id]<=0)delete S.wrong[q.id]}}else{run.wrongs.push(q.id);S.wrong[q.id]=2}
