@@ -47,8 +47,10 @@ const shuffle=a=>{a=a.slice();for(let i=a.length-1;i>0;i--){const j=Math.floor(M
 const app=()=>$('#app');
 let run=null,timer=null;
 
-fetch('questions.json?'+Date.now()).then(r=>r.json()).then(d=>{Q=d.questions;META=d.meta;home()}).catch(()=>{app().innerHTML='<p>問題を読み込めませんでした。通信を確かめて再読み込みしてください。</p>'});
+fetch('questions.json?'+Date.now()).then(r=>r.json()).then(d=>{Q=d.questions;META=d.meta;NB=Math.max(1,...Q.map(q=>q.batch||1));home()}).catch(()=>{app().innerHTML='<p>問題を読み込めませんでした。通信を確かめて再読み込みしてください。</p>'});
 
+let NB=1;
+function nbLabel(){const d=(META.batches||{})[String(NB)];return d?d+'に追加した問題':'新しく追加した問題'}
 function cats(){const m={};Q.forEach(q=>{m[q.grp]=(m[q.grp]||0)+1});return m}
 function home(){
   clearInterval(timer);
@@ -58,6 +60,7 @@ function home(){
   h+=`<div class="card"><div class="grid">
     <button class="pri" onclick="startMock()">模擬試験（本番形式）</button>
     <button onclick="start(shuffle(Q),'ランダム全問')">全問ランダム</button>
+    ${NB>1?`<button onclick="start(shuffle(Q.filter(q=>q.batch===NB)),'${esc(nbLabel())}')">新しく追加した問題（${Q.filter(q=>q.batch===NB).length}）</button>`:''}
     <button onclick="start(shuffle(Q.filter(q=>S.wrong[q.id])),'まちがえた問題')" ${w.length?'':'disabled'}>まちがえた問題（${w.length}）</button>
   </div></div>`;
   h+=`<div class="card"><div class="sub" style="margin-bottom:8px">分野別</div><div class="grid">`;
